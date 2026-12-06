@@ -17,8 +17,9 @@ const cfg = { agentId: "default", headless: true, role: "operator" } as any;
 test("extension HUD avoids color-scheme mismatch whiteout and uses dedicated host id", () => {
   const hudHtml = fs.readFileSync(path.resolve("ext-dist/hud/index.html"), "utf-8");
   const contentJs = fs.readFileSync(path.resolve("ext-dist/content.js"), "utf-8");
-  assert.match(hudHtml, /color-scheme:\s*normal/i);
-  assert.match(contentJs, /colorScheme:\s*['"]normal['"]/);
+  assert.doesNotMatch(hudHtml, /color-scheme:\s*normal/i);
+  assert.match(contentJs, /getHostColorScheme/);
+  assert.match(contentJs, /SYNC_COLOR_SCHEME/);
   assert.match(contentJs, /__wt_hud_host/);
 });
 

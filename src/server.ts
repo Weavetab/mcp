@@ -523,13 +523,24 @@ function wrapError(err: unknown): { content: [{ type: "text"; text: string }]; i
   return { content: [{ type: "text", text: message }], isError: true };
 }
 
+function buildServerInstructions(plugins: Iterable<WeavetabPlugin>): string {
+  const base = [
+    "## Weavetab CLI",
+    "Run Weavetab CLI and plugin commands in the terminal using `weavetab <cmd>`.",
+    "If `weavetab` is not on PATH (e.g. when launched via `npx` in MCP config), fall back to `npx -y @weavetab/mcp <cmd>`.",
+    "- Plugin commands: `weavetab use <pkg> <cmd> [--flags]` (or `weavetab plugin list`)",
+    "- For full browser & CLI playbooks, `@weavetab/skills` is recommended (`weavetab skills`).",
+  ].join("\n");
+  const pluginText = buildPluginInstructions(plugins);
+  return pluginText ? `${base}\n\n${pluginText}` : base;
+}
+
 export async function startServer(config: Config, transportMode: "stdio" | "ws" = "stdio", wsPort = 3000): Promise<void> {
   startConfigWatcher();
   const startupPlugins = discoverPlugins();
-  const initialInstructions = buildPluginInstructions(startupPlugins);
   const server = new McpServer(
     { name: "Weavetab MCP", version: WEAVETAB_VERSION },
-    initialInstructions ? { instructions: initialInstructions } : undefined
+    { instructions: buildServerInstructions(startupPlugins) }
   );
 
   const rawTool = server.tool.bind(server);
@@ -2106,7 +2117,7 @@ DO NOT use browser_scrape or browser_map for binary documents — they cannot re
         {
           uri: "weavetab://instructions",
           mimeType: "text/markdown",
-          text: buildPluginInstructions(pluginRuntime.getActivePlugins()) || "No plugin instructions active.",
+          text: buildServerInstructions(pluginRuntime.getActivePlugins()),
         },
       ],
     })

@@ -12,7 +12,6 @@ const assetFiles = [
   'background.js',
   'content.js',
   'main_world.js',
-  'dashboard.js',
   'styles.css',
   'hud/hud.js',
 ];

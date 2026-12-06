@@ -32,8 +32,6 @@ const requiredAssets = [
   'ext-dist/main_world.js',
   'ext-dist/content.js',
   'ext-dist/background.js',
-  'ext-dist/dashboard.js',
-  'ext-dist/dashboard.html',
   'ext-dist/styles.css',
   'ext-dist/hud/hud.js',
   'ext-dist/hud/index.html',

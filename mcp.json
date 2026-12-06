@@ -1,11 +1,11 @@
 {
   "name": "@weavetab/mcp",
   "mcpName": "dev.weavetab/mcp",
-  "version": "2.6.4",
+  "version": "2.6.5",
   "description": "The open automation engine for AI agents. Control live browsers and desktop apps locally with instant execution.",
   "icon": "icon.png",
   "author": "weavetab",
-  "license": "AGPL-3.0-only",
+  "license": "Apache-2.0",
   "homepage": "https://github.com/Weavetab/mcp",
   "repository": "https://github.com/Weavetab/mcp",
   "keywords": [

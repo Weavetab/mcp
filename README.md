@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://github.com/Weavetab/mcp/releases"><img src="https://img.shields.io/github/v/release/weavetab/mcp?label=version&style=flat-square&color=3b82f6" alt="version" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8b5cf6?style=flat-square" alt="license" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="license" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-compatible-10b981?style=flat-square" alt="MCP" /></a>
   <img src="https://img.shields.io/badge/Node.js-%3E%3D20-green?style=flat-square" alt="Node" />
   <a href="docs/tools/tools.md"><img src="https://img.shields.io/badge/tools-40-ec4899?style=flat-square" alt="tools" /></a>
@@ -220,8 +220,8 @@ Configuration options live in [docs/configuration/configuration.md](docs/configu
 
 ## License
 
-AGPL-3.0-only. Connecting an MCP client or model over stdio or WebSocket does not extend copyleft obligations to your application.
+Apache-2.0. See [LICENSE](LICENSE) for full terms.
 
-For commercial embedding, closed-source SaaS, or enterprise licensing, see [COMMERCIAL.md](../COMMERCIAL.md) or email `license@weavetab.dev`.
+For enterprise support, SLAs, or custom deployments, see [COMMERCIAL.md](COMMERCIAL.md) or email `license@weavetab.dev`.
 
 [Sponsor on Ko-fi](https://ko-fi.com/fy2ne) &nbsp;&middot;&nbsp; [Discussions](https://github.com/Weavetab/mcp/discussions) &nbsp;&middot;&nbsp; [SUPPORT.md](SUPPORT.md)

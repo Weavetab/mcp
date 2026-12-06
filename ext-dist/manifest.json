@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Weavetab Agent",
-  "version": "1.0.52212",
+  "version": "1.0.52215",
   "description": "Native browser agent for Weavetab MCP",
   "permissions": [
     "tabs",
@@ -44,7 +44,7 @@
       "css": [
         "styles.css"
       ],
-      "run_at": "document_start",
+      "run_at": "document_end",
       "all_frames": true
     }
   ],
@@ -56,9 +56,6 @@
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
-  },
-  "omnibox": {
-    "keyword": "Weavetab"
   },
   "web_accessible_resources": [
     {

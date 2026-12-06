@@ -21,7 +21,7 @@ npm install -D @weavetab/sdk@latest
 
 # Verify installation
 weavetab --version
-# → @weavetab/mcp 2.6.4
+# → @weavetab/mcp 2.6.5
 ```
 
 ## System Requirements

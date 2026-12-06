@@ -20,10 +20,13 @@ slug: cli-commands
 | `weavetab view` | Display the current active configuration report. Press **[R]** to view raw JSON, **[Q]** to quit. |
 | `weavetab reset` | Purge browser profiles, lockfiles, mutexes, session registries, and kill orphan browser processes. Accepts `--yes`/`-y` to skip confirmation prompts. |
 | `weavetab reload-ext` | Send a reload signal to the Weavetab browser extension via CDP `Runtime.evaluate`. |
-| `weavetab plugin <add\|update\|use\|instructions\|agents\|browse\|search\|list\|remove\|verify>` | Manage plugins, run plugin CLI commands (`weavetab plugin use <pkg> <cmd>`), inspect instructions, or read `AGENTS.md` playbooks — see `weavetab plugin --help`. (`plugin update` accepts `--latest` / `-y`; `plugin verify` accepts `--refresh`; `plugin use` accepts `--json`.) |
+| `weavetab plugin <add\|update\|use\|info\|enable\|disable\|instructions\|agents\|browse\|search\|list\|remove\|verify>` | Manage plugins, run plugin CLI commands (`weavetab plugin use <pkg> <cmd>`), inspect instructions, or read `AGENTS.md` playbooks — see `weavetab plugin --help`. (`plugin update` accepts `--latest` / `-y`; `plugin verify` accepts `--refresh`; `plugin use` accepts `--json`.) |
 | `weavetab use <pkg> <cmd_or_tool> [--flags]` | Shorthand alias for `weavetab plugin use <pkg> <cmd_or_tool> [--flags]`. |
+| `weavetab sdk <cmd> [options]` | Forward developer commands (`init`, `build`, `manifest`, `dev`, `validate`, `preflight`, `doctor`, `publish`, `templates`) to `@weavetab/sdk` when installed locally or globally. Top-level aliases like `weavetab build` also auto-forward. |
 | `weavetab skills [options]` | Install or update AI agent skills (passthrough to `@weavetab/skills`). |
 | `weavetab help` / `--help` | Show full CLI help message with all commands, flags, and environment variables. |
+
+> If `@weavetab/mcp` is only configured via `npx` in your MCP client (not installed globally on `PATH`), run any CLI command with `npx -y @weavetab/mcp <cmd>`.
 
 ## Plugin CLI Execution (`weavetab plugin use`)
 

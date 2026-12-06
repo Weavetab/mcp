@@ -39,7 +39,6 @@ const steps = [
       'ext-dist/background.js',
       'ext-dist/content.js',
       'ext-dist/main_world.js',
-      'ext-dist/dashboard.js',
       'ext-dist/styles.css',
     ],
   },

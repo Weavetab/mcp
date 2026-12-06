@@ -31,20 +31,16 @@ function __wt_safeSendMessage(msg) {
 }
 
 function __wt_safeAppendToBody(el) {
-  if (document.body) {
-    document.body.appendChild(el);
+  function attach() {
+    const target = document.documentElement || document.body;
+    if (target && (!el.parentNode || !target.contains(el))) {
+      target.appendChild(el);
+    }
+  }
+  if (document.readyState !== 'loading' && (document.documentElement || document.body)) {
+    attach();
   } else {
-    document.addEventListener('DOMContentLoaded', function() {
-      if (document.body) document.body.appendChild(el);
-    }, { once: true });
-    // Backup for SPAs that might fire DOMContentLoaded early or clear body
-    const obs = new MutationObserver((m, observer) => {
-      if (document.body) {
-        if (!el.parentNode || !document.body.contains(el)) document.body.appendChild(el);
-        observer.disconnect();
-      }
-    });
-    obs.observe(document.documentElement, { childList: true });
+    document.addEventListener('DOMContentLoaded', attach, { once: true });
   }
 }
 
@@ -59,6 +55,46 @@ function __wt_safeAppendToBody(el) {
   let shadow = null;
   let iframe = null;
   let hudState = {};
+  let hudActive = false;
+  let debugVisible = false;
+
+  function getHostColorScheme() {
+    try {
+      const rootScheme = document.documentElement ? getComputedStyle(document.documentElement).colorScheme : '';
+      if (rootScheme && rootScheme !== 'normal') return rootScheme;
+      const bodyScheme = document.body ? getComputedStyle(document.body).colorScheme : '';
+      if (bodyScheme && bodyScheme !== 'normal') return bodyScheme;
+    } catch (e) {}
+    return 'normal';
+  }
+
+  function syncIframeColorScheme() {
+    if (!iframe) return;
+    const scheme = getHostColorScheme();
+    iframe.style.colorScheme = scheme;
+    if (iframe.contentWindow) {
+      iframe.contentWindow.postMessage({ type: 'SYNC_COLOR_SCHEME', colorScheme: scheme }, hudOrigin);
+    }
+  }
+
+  function updateIframeVisibility() {
+    if (!iframe) return;
+    const shouldShow = __wt_masterVisualsEnabled && (hudState.hudVisible !== false) && (debugVisible || hudActive);
+    if (shouldShow) {
+      syncIframeColorScheme();
+      iframe.style.display = 'block';
+      iframe.style.width = '100vw';
+      iframe.style.height = '100vh';
+      iframe.style.visibility = 'visible';
+      iframe.style.opacity = '1';
+    } else {
+      iframe.style.display = 'none';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.visibility = 'hidden';
+      iframe.style.opacity = '0';
+    }
+  }
 
   function createMount() {
     if ((host && document.documentElement.contains(host)) || document.getElementById('__wt_hud_host')) return;
@@ -67,7 +103,7 @@ function __wt_safeAppendToBody(el) {
     host.id = '__wt_hud_host';
     host.setAttribute('data-wt-internal', 'true');
     host.setAttribute('aria-hidden', 'true');
-    host.style.cssText = 'all:initial !important;position:fixed !important;left:0 !important;top:0 !important;width:0 !important;height:0 !important;z-index:2147483647 !important;pointer-events:none !important;background:transparent !important;opacity:1 !important;transform:none !important;filter:none !important;';
+    host.style.cssText = 'position:fixed !important;left:0 !important;top:0 !important;width:0 !important;height:0 !important;margin:0 !important;padding:0 !important;border:0 !important;z-index:2147483647 !important;pointer-events:none !important;background:transparent !important;overflow:visible !important;';
     __wt_safeAppendToBody(host);
 
     shadow = host.attachShadow({ mode: 'closed' });
@@ -83,22 +119,29 @@ function __wt_safeAppendToBody(el) {
       width: '0',
       height: '0',
       border: 'none',
+      display: 'none',
       background: 'transparent',
       backgroundColor: 'transparent',
       pointerEvents: 'none',
       zIndex: '2147483647',
       visibility: 'hidden',
       opacity: '0',
-      colorScheme: 'normal'
+      colorScheme: getHostColorScheme()
     });
     shadow.appendChild(iframe);
 
     iframe.onload = function() {
+      const scheme = getHostColorScheme();
+      iframe.style.colorScheme = scheme;
       browserAPI.storage.local.get('wt-hud-state', function(result) {
         hudState = result['wt-hud-state'] || {};
-        if (iframe && iframe.contentWindow) {
-          iframe.contentWindow.postMessage({ type: 'REHYDRATE', state: hudState }, hudOrigin);
+        if (typeof hudState.debugMenuVisible === 'boolean') {
+          debugVisible = hudState.debugMenuVisible;
         }
+        if (iframe && iframe.contentWindow) {
+          iframe.contentWindow.postMessage({ type: 'REHYDRATE', state: hudState, colorScheme: scheme }, hudOrigin);
+        }
+        updateIframeVisibility();
       });
     };
   }
@@ -153,6 +196,7 @@ function __wt_safeAppendToBody(el) {
     if (hudHost) {
       hudHost.style.display = __wt_masterVisualsEnabled ? 'block' : 'none';
     }
+    updateIframeVisibility();
 
     const rootHost = document.getElementById('Weavetab-root');
     if (rootHost) {
@@ -175,6 +219,11 @@ function __wt_safeAppendToBody(el) {
     __wt_applyMasterVisuals(suppress ? false : __wt_userMasterVisuals);
   };
   window.__wt_forwardHud = function(msg) {
+    if (msg && msg.type === 'WT_HUD_UPDATE') {
+      const nextState = msg.state || msg.action || msg.badge;
+      hudActive = !!(nextState && nextState !== 'idle');
+      updateIframeVisibility();
+    }
     if (iframe && iframe.contentWindow) {
       iframe.contentWindow.postMessage(msg, hudOrigin);
     }
@@ -205,6 +254,8 @@ function __wt_safeAppendToBody(el) {
       __wt_applyMasterVisuals(__wt_userMasterVisuals);
     }
     if (msg.type === 'GHOST_CURSOR_MOVE') {
+      hudActive = true;
+      updateIframeVisibility();
       if (typeof msg.x === 'number' && typeof msg.y === 'number') {
         moveCursor(msg.x, msg.y, msg.phase);
       }
@@ -215,16 +266,21 @@ function __wt_safeAppendToBody(el) {
     if (msg.type === 'WT_SCRIPTED_PILL_TOGGLE' && iframe && iframe.contentWindow) {
       iframe.contentWindow.postMessage({ type: 'WT_SCRIPTED_PILL_TOGGLE', enabled: msg.enabled }, hudOrigin);
     }
-    if (msg.type === 'WT_HUD_UPDATE' && iframe && iframe.contentWindow) {
-      iframe.contentWindow.postMessage({
-        type: 'WT_HUD_UPDATE',
-        state: msg.state || msg.action || msg.badge,
-        detail: msg.detail || msg.groupState,
-        action: msg.action,
-        badge: msg.badge,
-        badgeColor: msg.badgeColor,
-        groupState: msg.groupState
-      }, hudOrigin);
+    if (msg.type === 'WT_HUD_UPDATE') {
+      const nextState = msg.state || msg.action || msg.badge;
+      hudActive = !!(nextState && nextState !== 'idle');
+      updateIframeVisibility();
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage({
+          type: 'WT_HUD_UPDATE',
+          state: nextState,
+          detail: msg.detail || msg.groupState,
+          action: msg.action,
+          badge: msg.badge,
+          badgeColor: msg.badgeColor,
+          groupState: msg.groupState
+        }, hudOrigin);
+      }
     }
     if (msg.type === 'WT_THOUGHT' || msg.type === 'Weavetab_THOUGHT') {
       __wt_showThought(msg.text, msg);
@@ -303,24 +359,11 @@ function __wt_safeAppendToBody(el) {
       if (e.data && e.data.type === 'HUD_STATE_CHANGED') {
         const st = e.data.state || {};
         if ('debugMenuVisible' in st) {
-          iframe.style.pointerEvents = st.debugMenuVisible ? 'auto' : 'none';
-        }
-        if ('hudVisible' in st) {
-          const visible = st.hudVisible !== false;
-          iframe.style.display = visible ? 'block' : 'none';
-          if (visible) {
-            iframe.style.width = '100vw';
-            iframe.style.height = '100vh';
-            iframe.style.visibility = 'visible';
-            iframe.style.opacity = '1';
-          } else {
-            iframe.style.width = '0';
-            iframe.style.height = '0';
-            iframe.style.visibility = 'hidden';
-            iframe.style.opacity = '0';
-          }
+          debugVisible = !!st.debugMenuVisible;
+          iframe.style.pointerEvents = debugVisible ? 'auto' : 'none';
         }
         hudState = { ...hudState, ...st };
+        updateIframeVisibility();
         browserAPI.storage.local.set({ 'wt-hud-state': hudState });
       }
     }
@@ -630,6 +673,12 @@ const __wt_shadowStyles = `
   70% { opacity: 0.85; transform: scale(1); }
   100% { opacity: 0; transform: scale(0.97); }
 }
+@keyframes wt-reading-pulse {
+  0% { opacity: 0; box-shadow: inset 0 0 0 rgba(59,130,246,0); }
+  15% { opacity: 1; box-shadow: inset 0 0 60px rgba(59,130,246,0.15); }
+  85% { opacity: 1; box-shadow: inset 0 0 60px rgba(59,130,246,0.15); }
+  100% { opacity: 0; box-shadow: inset 0 0 0 rgba(59,130,246,0); }
+}
 `;
 
 function getWeavetabRoot() {
@@ -761,7 +810,7 @@ class WeaveCursor {
       pointerEvents: 'none',
       willChange: 'transform',
       transition: 'opacity 0.2s ease-out',
-      opacity: '1',
+      opacity: '0',
       zIndex: '2147483647',
       filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.35))',
     });
@@ -788,7 +837,7 @@ class WeaveCursor {
     this._lerpX = initX;
     this._lerpY = initY;
     this._state = 'idle';
-    this._visible = true;
+    this._visible = false;
     this._animFrame = null;
     this._lastTime = performance.now();
     this._waypointQueue = [];
@@ -1119,40 +1168,6 @@ function activateXRay(elements) {
   // Auto-clear after 2.8 s
   setTimeout(clearXRay, 2800);
 }
-
-// Inject keyframe animation for X-Ray
-(function injectXRayStyles() {
-  if (document.getElementById('__Weavetab_xray_styles')) return;
-  const style = document.createElement('style');
-  style.id = '__Weavetab_xray_styles';
-  style.textContent = `
-    @keyframes __wt_xray_pulse {
-      0%   { opacity: 0; transform: scale(0.94); }
-      18%  { opacity: 1; transform: scale(1.02); }
-      70%  { opacity: 0.85; transform: scale(1); }
-      100% { opacity: 0; transform: scale(0.97); }
-    }
-    .Weavetab-ripple {
-      width: 40px; height: 40px;
-      margin: -20px 0 0 -20px;
-      border-radius: 50%;
-      background: rgba(79,142,247,0.35);
-      border: 2px solid #4F8EF7;
-      animation: __wt_ripple 0.55s ease-out forwards;
-    }
-    @keyframes __wt_ripple {
-      from { transform: scale(0.3); opacity: 1; }
-      to   { transform: scale(2.2); opacity: 0; }
-    }
-    @keyframes wt-reading-pulse {
-      0% { opacity: 0; box-shadow: inset 0 0 0 rgba(59,130,246,0); }
-      15% { opacity: 1; box-shadow: inset 0 0 60px rgba(59,130,246,0.15); }
-      85% { opacity: 1; box-shadow: inset 0 0 60px rgba(59,130,246,0.15); }
-      100% { opacity: 0; box-shadow: inset 0 0 0 rgba(59,130,246,0); }
-    }
-  `;
-  (document.head || document.documentElement).appendChild(style);
-})();
 
 // ── ACTIVE TAB INDICATOR ─────────────────────────────────────────
 class ControlledTabIndicator {

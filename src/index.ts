@@ -48,6 +48,73 @@ function printBootBanner(port: number, isWs = false): void {
   }
 }
 
+function findLocalSdkCli(startDir: string): string | null {
+  let dir = path.resolve(startDir);
+  while (true) {
+    const candidate = path.join(dir, "node_modules", "@weavetab", "sdk", "dist", "cli.js");
+    if (fs.existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+function findGlobalSdkBin(): string | null {
+  const pathEnv = process.env.PATH || "";
+  const isWin = process.platform === "win32";
+  const names = isWin ? ["weavetab-sdk.cmd", "weavetab-sdk.exe", "weavetab-sdk"] : ["weavetab-sdk"];
+  for (const dir of pathEnv.split(path.delimiter)) {
+    if (!dir) continue;
+    for (const name of names) {
+      const full = path.join(dir, name);
+      if (fs.existsSync(full)) return full;
+    }
+  }
+  return null;
+}
+
+async function forwardToSdk(sdkArgs: string[]): Promise<void> {
+  const { spawnSync } = await import("node:child_process");
+  const localCli = findLocalSdkCli(process.cwd());
+  if (localCli) {
+    const res = spawnSync(process.execPath, [localCli, ...sdkArgs], { stdio: "inherit", shell: false });
+    process.exitCode = res.status ?? (res.error ? 1 : 0);
+    return;
+  }
+
+  const globalBin = findGlobalSdkBin();
+  if (globalBin) {
+    const isWinCmd = process.platform === "win32" && globalBin.toLowerCase().endsWith(".cmd");
+    if (isWinCmd) {
+      // global npm .cmd shim lives beside node_modules/@weavetab/sdk/dist/cli.js — bypass cmd.exe
+      const siblingJs = path.join(path.dirname(globalBin), "node_modules", "@weavetab", "sdk", "dist", "cli.js");
+      if (fs.existsSync(siblingJs)) {
+        const res = spawnSync(process.execPath, [siblingJs, ...sdkArgs], { stdio: "inherit", shell: false });
+        process.exitCode = res.status ?? (res.error ? 1 : 0);
+        return;
+      }
+      if (sdkArgs.some((a) => /[\r\n\0&|;<>^%`]/.test(a))) {
+        console.error(pc.red("[weavetab] unsafe characters in SDK arguments"));
+        process.exitCode = 1;
+        return;
+      }
+      const res = spawnSync("cmd.exe", ["/d", "/s", "/c", globalBin, ...sdkArgs], { stdio: "inherit" });
+      process.exitCode = res.status ?? (res.error ? 1 : 0);
+      return;
+    }
+    const res = spawnSync(globalBin, sdkArgs, { stdio: "inherit", shell: false });
+    process.exitCode = res.status ?? (res.error ? 1 : 0);
+    return;
+  }
+
+  const sub = sdkArgs.length > 0 ? sdkArgs.join(" ") : "help";
+  console.error(pc.yellow(`\n[weavetab] '@weavetab/sdk' is not installed (needed for 'weavetab ${sub}').`));
+  console.error(pc.dim("  run once: ") + pc.cyan(`npx -y @weavetab/sdk ${sub}`));
+  console.error(pc.dim("  install:  ") + pc.cyan("npm i -D @weavetab/sdk") + pc.dim("  (or -g for global)"));
+  console.error(pc.dim("  docs:     ") + pc.cyan("https://weavetab.dev/docs/sdk-overview\n"));
+  process.exitCode = 1;
+}
+
 async function main(): Promise<void> {
   assertNotRoot();
 
@@ -135,20 +202,22 @@ async function main(): Promise<void> {
     }
     if (cmd === "skills") {
       const { spawnSync } = await import("node:child_process");
-      const npxBin = process.platform === "win32" ? "npx.cmd" : "npx";
       const subArgs = args.slice(1);
-      const res = spawnSync(npxBin, [`@weavetab/skills@${WEAVETAB_VERSION}`, ...subArgs], {
-        stdio: "inherit",
-        shell: false
-      });
+      const npxCli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+      const res = fs.existsSync(npxCli)
+        ? spawnSync(process.execPath, [npxCli, `@weavetab/skills@${WEAVETAB_VERSION}`, ...subArgs], { stdio: "inherit", shell: false })
+        : spawnSync("npx", [`@weavetab/skills@${WEAVETAB_VERSION}`, ...subArgs], { stdio: "inherit", shell: process.platform === "win32" });
       process.exit(res.status ?? 0);
     }
-    if (cmd === "init" || cmd === "create" || cmd === "build" || cmd === "manifest") {
-      console.log(pc.yellow(`\n[Weavetab] Plugin authoring commands are part of the developer SDK (@weavetab/sdk).`));
-      console.log(pc.dim("To scaffold a new plugin:   ") + pc.cyan("npx -y @weavetab/sdk init <name>"));
-      console.log(pc.dim("To build/validate a plugin: ") + pc.cyan("npx @weavetab/sdk build"));
-      console.log(pc.dim("SDK documentation:          ") + pc.cyan("https://weavetab.dev/docs/sdk-overview\n"));
-      process.exit(0);
+    const sdkCmds = new Set([
+      "init", "create", "new", "build", "manifest", "schema",
+      "dev", "watch", "validate", "check", "preflight", "doctor",
+      "publish", "templates", "list-templates",
+    ]);
+    if (cmd === "sdk" || sdkCmds.has(cmd)) {
+      const sdkArgs = cmd === "sdk" ? args.slice(1) : args;
+      await forwardToSdk(sdkArgs);
+      process.exit(Number(process.exitCode) || 0);
     }
     console.error(pc.red(`[ERROR] Unknown command: "${args[0]}". Run 'weavetab help' to see available commands.`));
     process.exit(1);
@@ -1246,8 +1315,9 @@ async function main(): Promise<void> {
     console.log();
 
     console.log(pc.bold("PLUGIN DEVELOPER SDK (@weavetab/sdk)"));
-    console.log(`  ${pc.dim("Scaffold a plugin:")}  ${pc.cyan("npx -y @weavetab/sdk init <name>")}`);
-    console.log(`  ${pc.dim("Build & validate:")}   ${pc.cyan("npx @weavetab/sdk build")}`);
+    console.log(`  ${pc.dim("Auto-forwarded when installed:")} ${pc.cyan("weavetab init | build | dev | validate | preflight | doctor | publish")}`);
+    console.log(`  ${pc.dim("Explicit passthrough:")}          ${pc.cyan("weavetab sdk <cmd> [options]")}`);
+    console.log(`  ${pc.dim("One-off without install:")}       ${pc.cyan("npx -y @weavetab/sdk init <name>")}`);
     console.log();
 
     console.log(pc.bold("SECRETS SUBCOMMANDS"));

@@ -1,6 +1,6 @@
 # Weavetab MCP Tool Reference
 
-> **Version:** 2.6.4 | **Total Tools:** 40 | **Architecture:** Direct CDP WebSocket
+> **Version:** 2.6.5 | **Total Tools:** 40 | **Architecture:** Direct CDP WebSocket
 
 Weavetab provides 40 built-in MCP tools organized into functional categories.
 
