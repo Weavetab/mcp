@@ -1,6 +1,6 @@
 # Weavetab Plugin System & SDK Specification
 
-> **Version:** 2.6.5 | **SDK:** @weavetab/sdk (MIT) | **Runtime:** Apache-2.0
+> **Version:** 2.6.6 | **SDK:** @weavetab/sdk (MIT) | **Runtime:** AGPL-3.0
 
 The **Weavetab Plugin System** allows developers to extend the MCP runtime and CLI with custom MCP **Tools**, terminal CLI **Commands** (`weavetab plugin use`), **`/` Prompts**, **`@` Resources**, visual HUD overlays, lifecycle hooks, tool overrides, and strictly bounded `instructions` declared in `weavetab.json`.
 

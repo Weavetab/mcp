@@ -1,6 +1,6 @@
 # Weavetab MCP Documentation
 
-> **Package:** `@weavetab/mcp` | **Version:** 2.6.5 | **License:** Apache-2.0 | **Author:** Weavetab
+> **Package:** `@weavetab/mcp` | **Version:** 2.6.6 | **License:** AGPL-3.0 | **Author:** Weavetab
 
 ---
 

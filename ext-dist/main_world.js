@@ -176,7 +176,7 @@
   }
 
   window.__Weavetab = {
-    version: '2.6.5',
+    version: '2.6.6',
     suppressVisuals: false,
     shadowQuery: function (sel) { return shadowQuery(sel, false); },
 

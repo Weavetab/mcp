@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Weavetab Agent",
-  "version": "1.0.52215",
+  "version": "1.0.64242",
   "description": "Native browser agent for Weavetab MCP",
   "permissions": [
     "tabs",

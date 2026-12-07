@@ -511,4 +511,4 @@ If you need help contributing:
 
 ## License
 
-By contributing to Weavetab, you agree to the terms of our [CLA](CLA.md) and that your contributions will be licensed under the Apache-2.0 license.
+By contributing to Weavetab, you agree that your contributions will be licensed under the AGPL-3.0 license.
